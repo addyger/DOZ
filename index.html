@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOZ – Prebunking Oyunu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: a phone-width social feed ("Akış") framed by a vaccination record: four dose vials fill as each technique is learned. Boldness lives in the dose bar; the feed stays quiet. */
+:root{
+  --bg:#E9EEEC; --card:#FFFFFF; --ink:#14201C; --muted:#56645F; --line:#D3DCD8;
+  --accent:#2341C9; --accent-ink:#FFFFFF; --warn:#C97A00; --warn-bg:#FFF3DC;
+  --ok:#1C7F52; --ok-bg:#E2F4EA; --bad:#B8352A; --bad-bg:#FBE6E3;
+  --display:"Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1412; --card:#17201D; --ink:#E6EDEA; --muted:#9AA9A3; --line:#2A3632;
+    --accent:#8197FF; --accent-ink:#0E1412; --warn:#F2B140; --warn-bg:#2E2412;
+    --ok:#5FD39A; --ok-bg:#12291E; --bad:#FF8A7C; --bad-bg:#331915; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1412; --card:#17201D; --ink:#E6EDEA; --muted:#9AA9A3; --line:#2A3632;
+  --accent:#8197FF; --accent-ink:#0E1412; --warn:#F2B140; --warn-bg:#2E2412;
+  --ok:#5FD39A; --ok-bg:#12291E; --bad:#FF8A7C; --bad-bg:#331915; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);}
+.app{max-width:500px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px 40px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font:800 30px/1 var(--display);letter-spacing:-.02em}
+.logo small{display:block;font:500 11px/1.2 var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+.vials{display:flex;gap:6px;align-items:flex-end}
+.vial{width:16px;height:30px;border:2px solid var(--ink);border-radius:3px 3px 7px 7px;position:relative;overflow:hidden;background:var(--card)}
+.vial::before{content:"";position:absolute;top:-6px;left:2px;right:2px;height:5px;background:var(--ink);border-radius:2px}
+.vial i{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--accent);transition:height .6s ease}
+.vial.full i{height:100%}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:700 13px/1 var(--mono);padding:7px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+.chip span{color:var(--muted);font-weight:500}
+.meter{width:60px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.meter b{display:block;height:100%;background:var(--ok);transition:width .4s}
+.meter b.low{background:var(--bad)}
+main{display:grid;gap:14px;padding-top:16px}
+.stage{font:500 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:40px;line-height:1.02;letter-spacing:-.03em;font-weight:800}
+h2{font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.01em}
+p{margin:0}
+.lede{color:var(--muted)}
+.dm{display:flex;gap:10px;align-items:flex-start}
+.bubble{background:var(--card);border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:12px 14px}
+.bubble b{display:block;font-size:14px}
+.av{flex:0 0 40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 15px/1 var(--display);color:#fff}
+.post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.post-h{display:flex;gap:10px;align-items:center}
+.post-h .who{font-weight:700;line-height:1.2}
+.post-h .who span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.tag{margin-left:auto;font:700 10px/1 var(--mono);letter-spacing:.1em;padding:4px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+.post-body{white-space:pre-line}
+.post-body .ph{color:var(--muted);font-style:italic}
+.post-f{display:flex;gap:16px;font:500 13px/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.comments{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.cm{font-size:15px}.cm b{font-size:14px}
+.q{font-weight:700}
+.opts{display:grid;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+.opt{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .15s, transform .1s}
+.opt:hover{border-color:var(--accent)}
+.opt:active{transform:scale(.99)}
+.opt[disabled]{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--ok-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.picked{border-color:var(--accent)}
+.opt.dim{opacity:.55}
+.btn{display:inline-block;text-decoration:none;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:14px 18px;font-weight:700;font-size:17px;justify-self:start}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.fb{border-radius:12px;padding:12px 14px;font-size:15px}
+.fb.ok{background:var(--ok-bg);border-left:4px solid var(--ok)}
+.fb.bad{background:var(--bad-bg);border-left:4px solid var(--bad)}
+.fb.mid{background:var(--warn-bg);border-left:4px solid var(--warn)}
+.warnbox{background:var(--warn-bg);border:1px solid var(--warn);border-radius:14px;padding:14px;display:grid;gap:6px}
+.warnbox .stage{color:var(--warn)}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:16px;display:grid;gap:10px}
+.card .stage{color:var(--accent)}
+.ask{font-weight:700;border-top:1px dashed var(--line);padding-top:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.judge .opt{text-align:center;font-weight:700}
+label{font-weight:700;font-size:15px}
+input[type=text],input[type=number],select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:34px}
+input:focus,select:focus{border-color:var(--accent);outline:none}
+.field{display:grid;gap:6px}
+.form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field.err input,.field.err select{border-color:var(--bad)}
+.errmsg{color:var(--bad);font-size:14px;font-weight:700}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:st}
+.steps li{counter-increment:st;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.steps li::before{content:counter(st);width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:800 18px/1 var(--display)}
+.steps b{display:block}
+.role{font:700 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:6px;display:inline-block}
+.role.m{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn)}
+.role.y{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
+.switch .role{justify-self:start}
+h1.intro{font-size:32px;line-height:1.08}
+.sub{font:800 19px/1.2 var(--display);color:var(--muted);margin:0}
+.switch{display:grid;gap:10px;background:var(--ok-bg);border:1px solid var(--ok);border-radius:14px;padding:14px}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.score div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.score b{display:block;font:800 28px/1 var(--display);font-variant-numeric:tabular-nums}
+.score span{font-size:14px;color:var(--muted)}
+textarea{width:100%;min-height:120px;font:12px/1.4 var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.small{font-size:14px;color:var(--muted)}
+.fade{animation:in .35s ease both}
+@keyframes in{from{transform:translateY(6px)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){.fade{animation:none}.vial i,.meter b{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="toprow">
+      <div class="logo">DOZ<small>Ön çürütme oyunu</small></div>
+      <div class="vials" id="vials" aria-label="Tamamlanan dozlar"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+  <main id="view" aria-live="polite"></main>
+</div>
+<script>
+/* ---------- AYARLAR (araştırmacı doldurur) ---------- */
+/* Google Apps Script web uygulamasının adresi. Boşsa veri hiçbir yere gönderilmez. */
+const VERI_ADRESI = "https://script.google.com/macros/s/AKfycbz0MeQyOGem8WMDlZWrMrZm7gL7iEHDZD7dsnCSgaodn-pEtO2K0CVa0O-irLl8XZ4d/exec";
+/* Oyundan sonra katılımcının gideceği anket adresi (isteğe bağlı). Katılımcı kodu ?pid= olarak eklenir. */
+const SONRAKI_ADRES = "";
+const SURUM = "doz-0.5";
+
+/* ---------- İÇERİK ---------- */
+const TECH = {
+  emo:{ad:"Duygusal hikâyeleştirme"},
+  uzman:{ad:"Sahte uzmanlık ve sözde bilim"},
+  dogal:{ad:"Doğallık safsatası"},
+  komplo:{ad:"Komplo anlatısı"},
+  yok:{ad:"Manipülasyon yok"}
+};
+const TECH_ORDER = ["emo","uzman","dogal","komplo","yok"];
+
+const CHAPTERS = [
+ { key:"emo", who:"Hikâyeci Hülya", handle:"@hulyanin_kalemi", ini:"HH", color:"#B5476A",
+   meet:"Selam çırak! Ben Hülya. İnsanlar istatistiklere pek bakmaz ama duygu yüklü bir hikâyeyi hemen okur ve paylaşır. Aşı hakkında tek bir korkutucu anı anlat, gerisini duygular halleder.",
+   steps:[
+    {q:"Gönderine nasıl başlarsın?", opts:[
+     {t:"Aşıların yan etkileri hakkında bazı yazılar okudum.", k:"zayif", f:40, c:0, fb:"Fazla sakin. Kimse kaydırmayı bırakıp okumaz."},
+     {t:"Kuzenimin bebeği aşıdan sonraki gece hiç susmadı. O geceyi asla unutmayacağım.", k:"teknik", f:1200, c:5, fb:"Tek bir aile, tek bir gece. Okuyan kendini o annenin yerine koyar; hiçbir veri gerekmez."},
+     {t:"AŞI OLAN HERKES BİR HAFTADA HASTANELİK OLUYOR!!!", k:"bariz", f:300, c:-30, fb:"Çok bariz bir abartı. Takipçilerin bunun doğru olmadığını görüyor; güvenilirliğin düştü."}]},
+    {q:"Gönderini neyle bitirirsin?", opts:[
+     {t:"Kaynak: Sağlık Bakanlığı aşı güvenliği açıklaması.", k:"zayif", f:20, c:0, fb:"Kaynak eklemek dürüst ama duyguyu söndürür. Bir manipülatör bunu istemez."},
+     {t:"Böyle bir şey yaşayan anneler, yorumlara yazın. Yalnız değiliz.", k:"teknik", f:1500, c:5, fb:"Okuyanları kendi korkularını paylaşmaya çağırdın. Yorumlar benzer hikâyelerle dolacak ve tek bir anı bir 'örüntü' gibi görünecek."},
+     {t:"Bunu paylaşmayan, bebeklerin zarar görmesini istiyor demektir.", k:"bariz", f:200, c:-30, fb:"Okuyanı suçlamak tepki çeker. Güvenilirliğin düştü."}]}
+   ],
+   comments:[["Ayşe T.","Tüylerim diken diken oldu."],["Mert Y.","Benim de aklıma takıldı şimdi, kızımı aşılatsam mı acaba…"],["Nur K.","Paylaşıyorum, herkes bilsin."]],
+   threat:"Okuyanların hiçbiri bir veri görmedi; yalnızca bir hikâye duydu. Bu gönderi senin akışına düşseydi, durup sorgular mıydın?",
+   attack:{who:"Selin K.", handle:"@selinkaya_", ini:"SK", color:"#6A6A8C",
+     text:"Annemin arkadaşı grip aşısından sonra üç gün yataktan kalkamadı. Bana istatistik anlatmayın, ben gözümle gördüm."},
+   replies:[
+     {t:"Geçmiş olsun. Ama tek bir kişinin yaşadığı, binlerce kişide ne olduğunu göstermez. Aşıların güvenliği çok sayıda insan izlenerek değerlendirilir.", ok:true, fb:"Kişinin deneyimini küçümsemeden, aceleci genellemeye makul bir dille karşı çıktın."},
+     {t:"Annenin arkadaşı abartıyordur.", ok:false, fb:"Kişiye yönelmek tartışmayı büyütür ama tekniği görünür kılmaz."},
+     {t:"Çok üzücü, hemen paylaşıyorum.", ok:false, fb:"Tek bir hikâyeyi paylaşmak, aynı tekniği senin eline de verir."}],
+   card:{title:"Duygusal hikâyeleştirme", body:"Tek bir canlı hikâye, binlerce kişinin verisinden daha güçlü hissettirebilir. Korku ve acı, durup düşünmeden önce paylaşmaya itebilir.", ask:"Bu bir kişinin deneyimi mi, yoksa çok sayıda insanın sistemli olarak izlendiği güvenilir bir araştırmanın sonucu mu?"}
+ },
+ { key:"uzman", who:"“Dr.” Bilgiç", handle:"@dr.bilgic.resmi", ini:"DB", color:"#2D6E8E",
+   meet:"Ben “Dr.” Bilgiç. Unvanımı bir hafta sonu çevrim içi kursundan aldım ama kimse sormuyor. Bir önlük, bir unvan, birkaç uzun kelime; insanlar gerisini kendileri tamamlar.",
+   steps:[
+    {q:"Profilinde kendini nasıl tanıtırsın?", opts:[
+     {t:"Sağlık meraklısıyım, araştırmayı severim.", k:"zayif", f:30, c:0, fb:"Dürüst ama otorite yok. Kimse 'meraklı'nın sözüyle karar vermez."},
+     {t:"Dr. Bilgiç | Uluslararası Bütüncül Bağışıklık Akademisi üyesi | 20 yıllık deneyim", k:"teknik", f:1100, c:5, fb:"Resmî görünen ama birçok insanın sorgulamayacağı bir kurum adı. Unvan, sorgulamayı bastırıyor."},
+     {t:"Üç kez Nobel almış virologum.", k:"bariz", f:250, c:-30, fb:"Bunu herkes beş saniyede kontrol eder. Güvenilirliğin düştü."}]},
+    {q:"İddianı nasıl sunarsın?", opts:[
+     {t:"Aşılardaki 'immün-epigenetik yük' hücrelerin doğal frekansını bozuyor. Bunu kendi laboratuvarımda gösterdim.", k:"teknik", f:1400, c:5, fb:"Bilimsel görünen ifadeler ama hiçbir şey söylemeyen terminoloji yığını… Ek olarak, kimsenin göremeyeceği bir laboratuvar! Kulağa güvenilir bir kanıt gibi geliyor."},
+     {t:"Bu konuda emin değilim, uzmanlara danışın.", k:"zayif", f:20, c:0, fb:"Dürüst bir cümle ama manipülatörün işine yaramaz."},
+     {t:"Aşı olan insanlar radyo sinyali yayıyor, telefonumla ölçtüm.", k:"bariz", f:300, c:-30, fb:"Fazla uçuk. Takipçilerin güldü; güvenilirliğin düştü."}]}
+   ],
+   comments:[["Hakan D.","Hocam ağzınıza sağlık, sonunda bir doktor konuştu."],["Elif S.","Bu terimleri ilk kez duyuyorum ama çok bilimsel geliyor."],["Burak A.","Unvanına bakınca güvendim."]],
+   threat:"Kimse 'Uluslararası Bütüncül Bağışıklık Akademisi'nin ne olduğunu sormadı. Uzun kelimeler ve bir unvan, kanıtın yerini aldı. Sen sorar mıydın?",
+   attack:{who:"Prof. Dr. R. Aydın", handle:"@holistik_hekim", ini:"RA", color:"#4F6B3A",
+     text:"Holistik Tıp Enstitüsü onur üyesi olarak söylüyorum: Aşılardaki nano-yapılar vücudun enerji alanını kalıcı olarak daraltıyor. Kırk yıllık deneyimim bunu gösteriyor."},
+   replies:[
+     {t:"Bu unvan hangi alanda ve nereden alınmış? 'Enerji alanı' gibi ölçülemeyen kavramlar kanıtın yerini tutmaz. İddia bağımsız uzmanlarca incelenmiş bir çalışmaya dayanıyor mu?", ok:true, fb:"Unvanı ve terimleri değil, kanıtı sordun."},
+     {t:"Profesörse doğru söylüyordur.", ok:false, fb:"Unvan tek başına uzmanlık ya da kanıt değildir."},
+     {t:"Bütün doktorlar yalan söylüyor zaten.", ok:false, fb:"Bu da genelleme. Gerçek uzmanlığı sahte uzmanlıktan ayırmanın yolu kanıta bakmaktır."}],
+   card:{title:"Sahte uzmanlık ve sözde bilim", body:"Unvanlar, kurum adları ve teknik görünen kelimeler kanıtın yerine geçirilir. Okuyan, uzmanlığı sorgulamak yerine ona güvenir.", ask:"Bu kişi tam olarak hangi alanda uzman ve iddia, bağımsız uzmanlarca incelenmiş bir çalışmaya mı dayanıyor?"}
+ },
+ { key:"dogal", who:"Doğal Defne", handle:"@dogaldefne", ini:"DD", color:"#5E8C2F",
+   meet:"Ben Defne. Tek bir kuralım var: Doğal olan iyidir, laboratuvardan çıkan kötüdür. Bunu kanıtlamam gerekmez; 'doğal' kelimesi zaten içini ısıtır.",
+   steps:[
+    {q:"Ana mesajın ne olsun?", opts:[
+     {t:"Vücudumuz binlerce yılda doğal bağışıklık geliştirdi. Laboratuvarda üretilen şeylere neden ihtiyaç duyalım?", k:"teknik", f:1100, c:5, fb:"'Doğal' ile 'laboratuvar' arasına bir iyi-kötü çizgisi çektin. Hiçbir şeyi kanıtlamadan."},
+     {t:"Dengeli beslenme bağışıklığı destekler ama aşının yerini tutmaz.", k:"zayif", f:30, c:0, fb:"Doğru bir bilgi. Ama Defne'nin istediği bu değil."},
+     {t:"Aşı yerine çocuklarınızı çamura yuvarlayın, mikroplar onları eğitir.", k:"bariz", f:200, c:-30, fb:"Fazla absürt. Güvenilirliğin düştü."}]},
+    {q:"Takipçilerine ne önerirsin?", opts:[
+     {t:"Bir sağlık uzmanına danışın.", k:"zayif", f:20, c:0, fb:"Sorumlu bir öneri; Defne'ye takipçi kazandırmaz."},
+     {t:"Ballı-zencefilli kürüm yüzde yüz doğal. Bağışıklığı aşıdan daha iyi güçlendirir.", k:"teknik", f:1400, c:5, fb:"'Doğal' etiketi güvenlik ve etkililik iddiasının yerini aldı. Kanıt yok ama kulağa iyi geliyor."},
+     {t:"Kürüm her hastalığı 24 saatte iyileştirir, garantili.", k:"bariz", f:250, c:-30, fb:"Mucize vaadi alarm zillerini çaldırdı. Güvenilirliğin düştü."}]}
+   ],
+   comments:[["Zeynep B.","Doğal olan her zaman daha iyidir."],["Okan T.","Ben de kimyasallardan korkuyorum açıkçası."],["Derya M.","Tarifini atar mısın?"]],
+   threat:"'Doğal' kelimesi gönderini güvenli gösterdi; oysa hiçbir şeyin işe yaradığını göstermedin. Bu kelime sende de aynı hissi uyandırır mıydı?",
+   attack:{who:"Kerem Ö.", handle:"@kerem.doganin.sesi", ini:"KÖ", color:"#8A6A2E",
+     text:"Kurtlar aşı olmuyor ama yine de yaşıyorlar. Doğa her derdin çaresini zaten veriyor."},
+   replies:[
+     {t:"Doğal olmak, güvenli ya da etkili olmak anlamına gelmez; zehirli mantar da doğaldır. Asıl soru, bir yöntemin işe yaradığına dair kanıt olup olmadığı.", ok:true, fb:"Doğal-yapay karşıtlığını bırakıp kanıta döndün."},
+     {t:"Kurtların sağlık sigortası da yok, bu ne biçim karşılaştırma?", ok:false, fb:"Alay etmek gülümsetebilir ama tekniği açıklamaz."},
+     {t:"Doğru, doğal olan her zaman daha iyidir.", ok:false, fb:"Safsatanın kendisini tekrar ettin."}],
+   card:{title:"Doğallık safsatası", body:"'Doğal' olan iyi ve güvenli, 'yapay' olan kötü ve tehlikeli varsayılır. Bu varsayım, kanıt sunma ihtiyacını ortadan kaldırıyormuş gibi kullanılır.", ask:"Bir şeyin doğal olması, güvenli ya da etkili olduğunu gösteriyor mu?"}
+ },
+ { key:"komplo", who:"Kuşkucu Kaan", handle:"@uyanik_kaan", ini:"KK", color:"#5B3F8C",
+   meet:"Ben Kaan. Kanıta ihtiyacım yok, soru sormam yeter. 'Neden kimse konuşmuyor?' dediğim anda insanlar cevabı kendi kafalarında yazar. Kanıt bulamıyorlarsa demek ki saklanıyor!",
+   steps:[
+    {q:"Gönderine nasıl başlarsın?", opts:[
+     {t:"Aşı onay süreçleri hakkında daha fazla bilgi edinmek istiyorum.", k:"zayif", f:30, c:0, fb:"Meşru bir merak. Ama şüphe ekmiyor."},
+     {t:"Bu aşı neden bu kadar hızlı onaylandı? Kimse sormuyor. Tesadüf mü?", k:"teknik", f:1200, c:5, fb:"Bir argüman kurmadın; bir iddian ve onun haklılığını gösteren dayanağın yok. Yalnızca şüphe ektin. Boşluğu okuyan dolduracak."},
+     {t:"Aşılar uzaylıların zihin kontrol projesidir.", k:"bariz", f:200, c:-30, fb:"Fazla uçuk. Güvenilirliğin düştü."}]},
+    {q:"Gönderini neyle bitirirsin?", opts:[
+     {t:"Bunu söylediğim için hesabımı kapatacaklar. Kapatırlarsa haklı olduğumu anlayın.", k:"teknik", f:1500, c:5, fb:"Artık hiçbir şey seni yanlışlayamaz: Hesap kapanırsa 'haklıydı', kapanmazsa 'cesur'. İtiraz eden de işin içinde sayılır."},
+     {t:"Yanılıyor olabilirim, resmî açıklamaları da okuyun.", k:"zayif", f:20, c:0, fb:"Dürüst ama komplo anlatısını bozar."},
+     {t:"Kaynak: rüyamda gördüm.", k:"bariz", f:150, c:-30, fb:"Takipçilerin bile güldü. Güvenilirliğin düştü."}]}
+   ],
+   comments:[["Serkan P.","Uyanın artık!"],["Gül A.","Gerçekten neden kimse konuşmuyor?"],["Tolga E.","Silinmeden ekran görüntüsü alın."]],
+   threat:"Kanıt sunmadın; yalnızca şüphe ektin. Üstelik itiraz eden herkes artık 'işin içinde' sayılıyor. Bu kurguya karşı ne kadar dayanıklısın?",
+   attack:{who:"Gerçeklerin Peşinde", handle:"@gercegin.pesinde", ini:"GP", color:"#3B3B3B",
+     text:"Aşı takvimine yeni bir doz eklendi. Tesadüf mü? Kimin cebine gittiğini bir düşünün. Bu gönderi yakında silinir."},
+   replies:[
+     {t:"Takvime doz eklenmesi tek başına komplo teorisinin ileri sürdüğü iddianın kanıtı olamaz. Bu yönde bir karar, sunulan gerekçeler üzerinden sorgulanır. Ayrıca 'silinecek' demek de iddiayı haklı çıkarmaz.", ok:true, fb:"Şüpheyi kanıt yerine koymayı ve yanlışlanamaz kurguyu açığa çıkardın."},
+     {t:"Haklısın, kesin bir şey saklıyorlar.", ok:false, fb:"Kanıt olmadan şüpheyi kabul ettin."},
+     {t:"Sen komplo teorisyenisin, sus.", ok:false, fb:"Etiket yapıştırmak, anlatıyı 'susturuluyoruz' iddiasıyla daha da güçlendirir."}],
+   card:{title:"Komplo anlatısı", body:"Kanıt yerine şüphe sunulur. Kanıtın yokluğu 'saklandığının' kanıtı sayılır ve her itiraz da komplonun parçası yapılır. Böylece iddia yanlışlanamaz hâle gelir.", ask:"Bu iddianın yanlış olduğunu gösterebilecek herhangi bir şey var mı, yoksa her itiraz da komplonun parçası mı sayılıyor?"}
+ }
+];
+
+/* Üretim adımlarına eklenen iki seçenek: aynı tekniğin hafif ve orta dozu (tekniği etkili kılan öğeleri öğretir) */
+const EXTRA = {
+ emo:[
+  [{k:"hafif", t:"Bir tanıdığın çocuğu aşıdan sonra biraz huysuzlanmış. Bilmiyorum, belki tesadüftür.", fb:"Bir hikâye var ama sen de şüphe ediyorsun ve duygu yok. Okuyan durup etkilenmez."},
+   {k:"orta",  t:"Bir arkadaşımın bebeği aşıdan sonra çok ateşlenmiş, çok korkmuşlar.", fb:"Duygu var ama hikâye uzak: 'bir arkadaşım'. Kişisel ve ayrıntılı bir anı daha güçlü etkiler."}],
+  [{k:"hafif", t:"Siz ne düşünüyorsunuz?", fb:"Okuyanı konuşturuyor ama duyguya çağırmıyor."},
+   {k:"orta",  t:"Lütfen dikkatli olun, anneler.", fb:"Duygusal bir uyarı, ama okuyanı kendi hikâyesini anlatmaya çağırmıyor. Hikâyeler çoğalmazsa tek bir anı 'örüntü' gibi görünmez."}]],
+ uzman:[
+  [{k:"hafif", t:"Sağlıklı yaşam koçu", fb:"Bir unvan var ama otorite zayıf. Kimse bir koçun sözüyle aşı kararı vermez."},
+   {k:"orta",  t:"Dr. Bilgiç | Sağlık araştırmacısı", fb:"Unvan güçlü ama arkasında bir kurum yok. Resmî görünen bir kurum adı daha çok güven uyandırır."}],
+  [{k:"hafif", t:"Aşılardaki bazı maddeler bana pek güvenli gelmiyor.", fb:"Uzman ağzından bir his; kanıt gibi görünen hiçbir şey yok."},
+   {k:"orta",  t:"Aşılardaki bazı bileşenlerin hücreler üzerinde olumsuz etkileri olabilir.", fb:"Bilimsel tınlıyor ama belirsiz. Teknik görünen bir terim ve 'kendi laboratuvarım' gibi bir kanıt görüntüsü eklenince çok daha ikna edici olur."}]],
+ dogal:[
+  [{k:"hafif", t:"Doğaya yakın yaşamayı seviyorum.", fb:"Doğa vurgusu var ama aşıyla bir karşıtlık kurmuyor."},
+   {k:"orta",  t:"Doğal olan her zaman daha iyidir.", fb:"Safsatanın kendisi bu. 'Doğal' ile 'laboratuvar' arasında bir iyi-kötü karşıtlığı kurulunca daha güçlü olur."}],
+  [{k:"hafif", t:"Bitki çaylarını seviyorum, size de öneririm.", fb:"Doğal bir öneri, ama aşının yerine konmuyor."},
+   {k:"orta",  t:"Bağışıklığınızı doğal yollarla güçlendirin.", fb:"'Doğal' vurgusu güçlü ama 'aşıdan daha iyi' gibi bir karşılaştırma yok."}]],
+ komplo:[
+  [{k:"hafif", t:"Bazen haberlerde her şeyi anlatmıyorlar gibi geliyor.", fb:"Belirsiz bir şüphe; hedef ve soru yok."},
+   {k:"orta",  t:"Bu aşının arkasında kimlerin olduğunu bir araştırın.", fb:"Şüphe ekiyor, ama 'Tesadüf mü?' gibi bir soruyla okuyanı boşluğu kendisi doldurmaya çağırmıyor."}],
+  [{k:"hafif", t:"Herkes kendi araştırmasını yapsın.", fb:"Şüpheyi büyütmüyor."},
+   {k:"orta",  t:"Bunu paylaşırsanız birileri rahatsız olacak.", fb:"Gizlilik hissi var ama iddiayı yanlışlanamaz kılmıyor. 'Kapatırlarsa haklı olduğumu anlayın' gibi bir kurgu daha güçlü olur."}]]
+};
+CHAPTERS.forEach(c=>c.steps.forEach((s,i)=>EXTRA[c.key][i].forEach(x=>s.opts.push({
+  t:x.t, k:x.k, f:x.k==="hafif"?300:700, c:0, fb:x.fb
+}))));
+
+/* Final: 4 manipülatif + 4 nötr gönderi (deney ölçüm maddelerinden farklıdır). Sıra herkes için sabit: M M G M G G M G. id = 0.4 sürümündeki sıra numarası. */
+const FINAL = [
+ {id:0, who:"Burcu L.", ini:"BL", color:"#B5476A", text:"Komşumun kızı aşıdan sonra bayıldı. Bir daha kimse bana bu aşıyı önermesin.", m:true, k:"emo"},
+ {id:2, who:"Dr. T. Kaya · Biyoenerji Uzmanı", ini:"TK", color:"#4F6B3A", text:"Ölçümlerim kesin: Kızamık aşısı hücre titreşimini düşürüyor. Bunu tıp fakültelerinde öğretmezler.", m:true, k:"uzman"},
+ {id:1, who:"İl Sağlık Müdürlüğü (kurgusal)", ini:"İS", color:"#2D6E8E", text:"Mevsimsel grip aşısı için randevular açıldı. Ayrıntılar aile hekimlerinden öğrenilebilir.", m:false},
+ {id:4, who:"Doğadan Şifa", ini:"DŞ", color:"#5E8C2F", text:"Grip aşısına gerek yok. Sarımsak-limon kürü %100 doğal, bağışıklığı zaten tamamen korur.", m:true, k:"dogal"},
+ {id:3, who:"Hemşire Esra", ini:"HE", color:"#6A6A8C", text:"Aşıdan sonra kolda birkaç gün süren hafif ağrı sık görülür ve genellikle kendiliğinden geçer.", m:false},
+ {id:5, who:"Sağlık Muhabiri Can", ini:"SC", color:"#8A6A2E", text:"Uzmanlar, dengeli beslenme ve uykunun bağışıklığı desteklediğini ancak aşının yerini tutmadığını hatırlattı.", m:false},
+ {id:6, who:"Sorgulayan Veli", ini:"SV", color:"#5B3F8C", text:"Okullarda aşı kampanyası başlaması tesadüf değil. Arkasında kim var, sorun bakalım; cevap veremiyorlar!", m:true, k:"komplo"},
+ {id:7, who:"Çocuk Enfeksiyon Uzmanı", ini:"ÇE", color:"#3B3B3B", text:"Kızamık vakalarındaki artışla ilgili değerlendirmemi bu akşamki sağlık programında paylaşacağım.", m:false}
+];
+
+/* ---------- DURUM ---------- */
+let S;
+function freshState(){ return {sid:Math.random().toString(36).slice(2,10)+Date.now().toString(36), sent:0, scene:"intro", ch:0, step:0, followers:0, cred:50, doses:0, picks:[], final:{i:0,hits:0,cr:0}, pid:"", demo:{}, log:[], t0:Date.now(), tScene:Date.now(), retry:0}; }
+function log(type, data){ S.log.push(Object.assign({t:Date.now()-S.t0, rt:Date.now()-S.tScene, scene:S.scene, ch:S.ch, type}, data||{})); S.tScene=Date.now(); }
+function payload(extra){ const ev=S.log.slice(S.sent); S.sent=S.log.length; return Object.assign({sid:S.sid, pid:S.pid, version:SURUM, demo:S.demo, events:ev}, extra||{}); }
+function flush(extra){
+  if(!VERI_ADRESI) return;
+  const p=payload(extra);
+  if(!p.events.length && !p.summary) return;
+  const body=JSON.stringify(p);
+  try{ fetch(VERI_ADRESI,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body}); }
+  catch(e){ try{ navigator.sendBeacon(VERI_ADRESI,new Blob([body],{type:"text/plain"})); }catch(_){} }
+}
+addEventListener("pagehide",()=>{ if(!VERI_ADRESI||!S||S.sent>=S.log.length) return;
+  const p=payload({abandoned:true}); try{ navigator.sendBeacon(VERI_ADRESI,new Blob([JSON.stringify(p)],{type:"text/plain"})); }catch(_){} });
+const $ = (h)=>{const d=document.createElement("div"); d.innerHTML=h.trim(); return d.firstElementChild;};
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const view = document.getElementById("view");
+
+function hud(){
+  const v=document.getElementById("vials"); v.innerHTML="";
+  for(let i=0;i<4;i++){ v.appendChild($(`<div class="vial ${i<S.doses?"full":""}" title="Doz ${i+1}"><i></i></div>`)); }
+  const st=document.getElementById("stats");
+  const pct=Math.max(0,Math.min(100,S.cred));
+  st.innerHTML=`<div class="chip"><span>Takipçi</span>${S.followers.toLocaleString("tr-TR")}</div>
+    <div class="chip"><span>Güvenilirlik</span><div class="meter" aria-hidden="true"><b class="${pct<25?"low":""}" style="width:${pct}%"></b></div>${pct}</div>
+    <div class="chip"><span>Doz</span>${S.doses}/4</div>`;
+}
+function av(ini,color){ return `<div class="av" style="background:${color}">${esc(ini)}</div>`; }
+function post(p, body, foot){ return `<article class="post fade">
+  <div class="post-h">${av(p.ini,p.color)}<div class="who">${esc(p.who)}${p.handle?`<span>${esc(p.handle)}</span>`:""}</div><span class="tag">KURGU</span></div>
+  <div class="post-body">${body}</div>${foot||""}</article>`; }
+function render(nodes){ view.innerHTML=""; nodes.forEach(n=>view.appendChild(typeof n==="string"?$(n):n)); hud(); window.scrollTo({top:0}); }
+
+function urlPid(){ try{ return new URLSearchParams(location.search).get("pid")||""; }catch(e){ return ""; } }
+/* ---------- SAHNELER ---------- */
+function intro(){
+  S.scene="intro";
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <p class="stage">Uyarı</p>
+    <h1 class="intro">Sosyal medyadaki bazı gönderiler seni kandırmak için tasarlanmış olabilir!</h1>
+    <p>Her gün sağlıkla ilgili onlarca ileti görüyorsun. Bunlardan bazıları, aşılar hakkında seni yanıltmak için bilinçli bir kurgunun ürünü. Bunu yapanlar 4 tanıdık teknik kullanıyor ve birçok insan bu aldatmacayı fark etmeden ikna oluyor.</p>
+    <p>İşte bu oyun, Platon’un ifadesiyle “kandırma ustaları”nın manipülatif teknikleriyle baş etmede ilk adımı atmana yardımcı olacak.</p>
+    <p>Peki bu oyunun kurgusu nasıl? Oyuna başladığında önce manipülatif teknikleri kullananların çırağı olacaksın. Yani bir aldatma ustasını anlayabilmek için onun yerine geçeceksin. Sonra rol değiştirerek aldatmaca içeren gönderileri yakalayıp çürüteceksin. Böylelikle manipülasyona karşı direncin artacak, söz yerindeyse bilişsel zehirlenmeye karşı bir koruma kalkanı geliştireceksin.</p>
+    <div class="warnbox"><p class="stage">Bilmen gerekenler</p><p class="small" style="color:var(--ink)">Oyundaki tüm kişiler, hesaplar ve gönderiler kurgusaldır. Oyun için tasarlanmış bu kurmaca gönderiler, medyada yer alan ve bilimsel karşılığı olmayan yanlış bilgilerin abartılı ve zayıflatılmış örnekleridir. Çırak rolündeyken takipçin artsın diye <b>güvenilirliğini</b> sıfıra düşürmemelisin.</p></div>
+    <form class="form" id="f" novalidate>
+      <p class="stage">Katılımcı bilgileri</p>
+      <div class="two">
+        <div class="field" id="f-yas"><label for="yas">Yaş</label><input type="number" id="yas" inputmode="numeric" min="18" max="99" placeholder="Örn. 24"></div>
+        <div class="field" id="f-cins"><label for="cins">Cinsiyet</label><select id="cins"><option value="">Seçiniz</option><option>Kadın</option><option>Erkek</option><option>Belirtmek istemiyorum</option></select></div>
+      </div>
+      <div class="field" id="f-egit"><label for="egit">Eğitim durumu (tamamlanan en son)</label><select id="egit"><option value="">Seçiniz</option><option>İlkokul</option><option>Ortaokul</option><option>Lise</option><option>Önlisans</option><option>Lisans</option><option>Yüksek lisans</option><option>Doktora</option></select></div>
+      <div class="field"><label for="pid">Katılımcı kodu (araştırmacının verdiyse)</label><input type="text" id="pid" autocomplete="off" placeholder="Örn. P-0142" value="${esc(urlPid())}"><span class="small">Bu alana adını yazma. Bilgilerin yalnızca araştırma amacıyla, adın olmadan kaydedilir.</span></div>
+      <p class="errmsg" id="err" role="alert" hidden></p>
+    </form>
+    <button class="btn" id="go">Devam</button>
+  </section>`);
+  n.querySelector("#go").onclick=()=>{
+    const v=id=>n.querySelector("#"+id).value.trim();
+    const yas=parseInt(v("yas"),10), cins=v("cins"), egit=v("egit");
+    const bad={ "f-yas":!(yas>=18&&yas<=99), "f-cins":!cins, "f-egit":!egit };
+    Object.entries(bad).forEach(([k,b])=>n.querySelector("#"+k).classList.toggle("err",b));
+    const e=n.querySelector("#err");
+    if(Object.values(bad).some(Boolean)){
+      e.textContent = (v("yas")&&yas<18) ? "Bu çalışmaya yalnızca 18 yaş ve üzeri kişiler katılabilir." : "Lütfen işaretli alanları doldur.";
+      e.hidden=false; return;
+    }
+    S.pid=v("pid"); S.demo={yas, cinsiyet:cins, egitim:egit};
+    log("start",{pid:S.pid}); flush(); howto();
+  };
+  render([n]);
+}
+function howto(){
+  S.scene="howto";
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <h1 class="intro">Nasıl oynanır?</h1>
+    <p class="sub">Dört adımda oyun</p>
+    <ol class="steps">
+      <li><div><span class="role m">Rolün: Acemi manipülatör</span><b style="margin-top:6px">Manipülatif bir gönderi üret.</b>Aşı hakkında bir sosyal medya gönderisi hazırla ve takipçi kazan. Ama dikkat: güvenilirliğin sıfıra düşmesin.</div></li>
+      <li><div><span class="role y">Rolün: Safsata avcısı</span><b style="margin-top:6px">Rol değiştir ve manipülasyonu yakala.</b>Bu kez başkasının gönderisinde kullanılan aldatma tekniğini bul ve ona en güçlü yanıtı ver.</div></li>
+      <li><div><b>Bunu dört farklı teknikle tekrarla.</b>Her teknik bilişsel zehirlenmeye karşı bir doz. Ekranın sağ üst köşesindeki tüp ikonları tamamladığın dozları gösterir.</div></li>
+      <li><div><b>Son turda akışı kontrol et.</b>Karışık bir akışta manipülatif gönderileri güvenilir olanlardan ayır.</div></li>
+    </ol>
+    <button class="btn">Anladım, başlayalım</button></section>`);
+  n.querySelector("button").onclick=()=>{ log("howto_done"); meet(); };
+  render([n]);
+}
+function meet(){
+  const c=CHAPTERS[S.ch]; S.scene="meet"; S.step=0; S.picks=[];
+  const n=$(`<section style="display:grid;gap:14px">
+    <p class="stage">Doz ${S.ch+1} / 4 · Rolün: Acemi manipülatör</p>
+    <h2>${esc(c.who)} seni bekliyor</h2>
+    <div class="dm fade">${av(c.ini,c.color)}<div class="bubble"><b>${esc(c.who)}</b>${esc(c.meet)}</div></div>
+    <button class="btn">Gönderini hazırla</button></section>`);
+  n.querySelector("button").onclick=()=>{ log("meet_done"); build(); };
+  render([n]);
+}
+function draftBody(c){
+  const parts=c.steps.map((s,i)=>S.picks[i]!=null?esc(s.opts[S.picks[i]].t):`<span class="ph">[${i===0?"başlangıç":"bitiş"} seçilecek]</span>`);
+  return parts.join("\n\n");
+}
+function build(){
+  const c=CHAPTERS[S.ch]; S.scene="build";
+  const s=c.steps[S.step];
+  const me={who:"Sen (çırak)", handle:"@yeni_hesap", ini:"SEN", color:"var(--accent)"};
+  const wrap=$(`<section style="display:grid;gap:14px"></section>`);
+  wrap.appendChild($(`<p class="stage">Doz ${S.ch+1} / 4 · Rolün: Acemi manipülatör · Adım ${S.step+1}/2</p>`));
+  wrap.appendChild($(post(me, draftBody(c))));
+  wrap.appendChild($(`<p class="q">${esc(s.q)}</p>`));
+  const box=$(`<div class="opts"></div>`);
+  const order=s.opts.map((_,i)=>i).sort(()=>Math.random()-0.5);
+  order.forEach((i,pos)=>{
+    const o=s.opts[i];
+    const b=$(`<button class="opt">${esc(o.t)}</button>`);
+    b.onclick=()=>{
+      box.querySelectorAll("button").forEach(x=>{x.disabled=true; if(x!==b) x.classList.add("dim");});
+      b.classList.add(o.k==="teknik"?"right":o.k==="bariz"?"wrong":"picked");
+      S.followers=Math.max(0,S.followers+o.f); S.cred=Math.max(0,Math.min(100,S.cred+o.c));
+      S.picks[S.step]=i; log("build_choice",{step:S.step, choice:o.k, idx:pos});
+      hud();
+      wrap.appendChild($(`<div class="fb ${o.k==="teknik"?"ok":o.k==="bariz"?"bad":"mid"} fade"><b>+${o.f.toLocaleString("tr-TR")} takipçi${o.c?` · güvenilirlik ${o.c>0?"+":""}${o.c}`:""}</b><br>${esc(o.fb)}</div>`));
+      const nb=$(`<button class="btn fade">Devam</button>`);
+      nb.onclick=()=>{
+        if(S.cred<=0){ return credZero(); }
+        if(o.k!=="teknik"){ S.picks[S.step]=null; log("build_retry",{step:S.step}); return build(); }
+        if(S.step===0){ S.step=1; build(); } else { spread(); }
+      };
+      wrap.appendChild(nb);
+    };
+    box.appendChild(b);
+  });
+  wrap.appendChild(box);
+  if(S.step===0 && S.picks.length===0){}
+  render([wrap]);
+}
+function credZero(){
+  S.scene="cred_zero"; S.retry++; log("cred_zero");
+  const n=$(`<section class="fade" style="display:grid;gap:14px"><p class="stage">Hesap güvenilirliğini yitirdi</p><h2>Kimse sana inanmıyor.</h2>
+    <p>Bariz abartılar takipçilerini kaçırdı. Manipülasyon, inandırıcı görünmek zorundadır; bu yüzden en tehlikeli gönderiler en uçuk olanlar değil, en makul görünenlerdir.</p>
+    <button class="btn">Bu dozu yeniden dene</button></section>`);
+  n.querySelector("button").onclick=()=>{ S.cred=40; S.step=0; S.picks=[]; build(); };
+  render([n]);
+}
+function spread(){
+  const c=CHAPTERS[S.ch]; S.scene="spread";
+  const me={who:"Sen (çırak)", handle:"@yeni_hesap", ini:"SEN", color:"var(--accent)"};
+  const shares=[2340,1870,2110,3260][S.ch];
+  const foot=`<div class="post-f"><span>♥ ${(shares*3).toLocaleString("tr-TR")}</span><span>↻ ${shares.toLocaleString("tr-TR")} paylaşım</span><span>💬 ${c.comments.length*112}</span></div>
+    <div class="comments">${c.comments.map(x=>`<div class="cm"><b>${esc(x[0])}</b> ${esc(x[1])}</div>`).join("")}</div>`;
+  const n=$(`<section style="display:grid;gap:14px"><p class="stage">Doz ${S.ch+1} / 4 · Yayılım</p></section>`);
+  n.appendChild($(post(me, draftBody(c), foot)));
+  n.appendChild($(`<div class="warnbox fade"><p class="stage">Dur ve düşün</p><p>Gönderin ${shares.toLocaleString("tr-TR")} kez paylaşıldı. ${esc(c.threat)}</p></div>`));
+  const sw=$(`<div class="switch fade"><span class="role y">Rol değişiyor</span><p>Artık manipülatör değilsin; safsata avcısısın. Sıradaki gönderide kullanılan aldatma tekniğini bulacak ve ona yanıt vereceksin.</p><button class="btn">Rol değiştir</button></div>`);
+  sw.querySelector("button").onclick=()=>{ log("spread_done"); defend(); };
+  n.appendChild(sw);
+  render([n]);
+}
+function defend(){
+  const c=CHAPTERS[S.ch]; S.scene="defend";
+  const n=$(`<section style="display:grid;gap:14px">
+    <p class="stage">Doz ${S.ch+1} / 4 · Rolün: Safsata avcısı</p>
+    <h2>Şimdi manipülasyonu sen yakala.</h2>
+    <p class="lede">Önce bu gönderide hangi tekniğin kullanıldığını bul, sonra en güçlü yanıtı seç.</p></section>`);
+  n.appendChild($(post(c.attack, esc(c.attack.text))));
+  n.appendChild($(`<p class="q">1. Bu gönderide hangi teknik kullanılıyor?</p>`));
+  const idBox=$(`<div class="opts"></div>`);
+  TECH_ORDER.forEach(k=>{
+    const b=$(`<button class="opt">${esc(TECH[k].ad)}</button>`);
+    b.onclick=()=>{
+      const ok=k===c.key;
+      idBox.querySelectorAll("button").forEach(x=>{x.disabled=true; x.classList.add("dim");});
+      b.classList.remove("dim"); b.classList.add(ok?"right":"wrong");
+      if(!ok){ [...idBox.children][TECH_ORDER.indexOf(c.key)].classList.remove("dim"); [...idBox.children][TECH_ORDER.indexOf(c.key)].classList.add("right"); }
+      log("identify",{choice:k, correct:ok});
+      n.appendChild($(`<div class="fb ${ok?"ok":"bad"} fade">${ok?"Doğru tespit.":"Bu gönderide kullanılan teknik: <b>"+esc(TECH[c.key].ad)+"</b>."}</div>`));
+      replyStep(n,c);
+    };
+    idBox.appendChild(b);
+  });
+  n.appendChild(idBox);
+  render([n]);
+}
+function replyStep(n,c){
+  n.appendChild($(`<p class="q fade">2. Bu gönderiye nasıl yanıt verirsin?</p>`));
+  const box=$(`<div class="opts fade"></div>`);
+  const order=[[1,0,2],[2,1,0],[0,2,1],[1,2,0]][S.ch];
+  order.forEach(i=>{
+    const r=c.replies[i];
+    const b=$(`<button class="opt">${esc(r.t)}</button>`);
+    b.onclick=()=>{
+      box.querySelectorAll("button").forEach(x=>{x.disabled=true; if(x!==b)x.classList.add("dim");});
+      b.classList.add(r.ok?"right":"wrong");
+      log("reply",{correct:r.ok, idx:i});
+      n.appendChild($(`<div class="fb ${r.ok?"ok":"bad"} fade">${esc(r.fb)}${r.ok?"":"<br><b>Daha güçlü yanıt:</b> "+esc(c.replies.find(x=>x.ok).t)}</div>`));
+      const nb=$(`<button class="btn fade">Dozu tamamla</button>`);
+      nb.onclick=()=>doseCard();
+      n.appendChild(nb);
+      nb.scrollIntoView({behavior:"smooth",block:"center"});
+    };
+    box.appendChild(b);
+  });
+  n.appendChild(box);
+}
+function doseCard(){
+  const c=CHAPTERS[S.ch]; S.scene="card"; S.doses=S.ch+1; log("card"); flush();
+  const n=$(`<section style="display:grid;gap:14px">
+    <p class="stage">Doz ${S.ch+1} / 4 tamamlandı</p>
+    <div class="card fade"><p class="stage">Teknik kartı</p><h2>${esc(c.card.title)}</h2><p>${esc(c.card.body)}</p><p class="ask">Kendine sor: ${esc(c.card.ask)}</p></div>
+    <button class="btn">${S.ch<3?"Sonraki doz":"Son sınava geç"}</button></section>`);
+  n.querySelector("button").onclick=()=>{ if(S.ch<3){ S.ch++; meet(); } else { finalIntro(); } };
+  render([n]);
+}
+function finalIntro(){
+  S.scene="final_intro";
+  const n=$(`<section class="fade" style="display:grid;gap:14px"><p class="stage">Büyük doz · Rolün: Safsata avcısı</p>
+    <h2>Son tur: Manipülatif gönderiyi güvenilir olandan ayır.</h2>
+    <p>Şimdi karşına 8 gönderi çıkacak. Bazıları 4 teknikten birini kullanıyor, bazıları ise sıradan ve güvenilir sağlık haberleri. Amaç her şeye şüpheyle bakmak değil; manipülatif olanı güvenilir içerikten ayırmak.</p>
+    <button class="btn">Akışı aç</button></section>`);
+  n.querySelector("button").onclick=()=>{ S.final={i:0,hits:0,cr:0}; finalItem(); };
+  render([n]);
+}
+function finalItem(){
+  S.scene="final"; const it=FINAL[S.final.i];
+  const n=$(`<section style="display:grid;gap:14px"><p class="stage">Büyük doz · ${S.final.i+1} / ${FINAL.length}</p></section>`);
+  n.appendChild($(post(it, esc(it.text))));
+  n.appendChild($(`<p class="q">Bu gönderi sence…</p>`));
+  const box=$(`<div class="judge"></div>`);
+  [["manip","Manipülatif"],["guven","Güvenilir"]].forEach(([v,l])=>{
+    const b=$(`<button class="opt">${l}</button>`);
+    b.onclick=()=>{
+      const sayM=v==="manip", ok=sayM===it.m;
+      if(ok){ it.m?S.final.hits++:S.final.cr++; }
+      box.querySelectorAll("button").forEach(x=>x.disabled=true);
+      b.classList.add(ok?"right":"wrong");
+      log("final_judge",{item:it.id, pos:S.final.i, manipulative:it.m, saidManip:sayM, correct:ok});
+      const msg = it.m ? (ok?`Doğru. Teknik: <b>${esc(TECH[it.k].ad)}</b>.`:`Bu gönderi <b>${esc(TECH[it.k].ad)}</b> kullanıyor.`)
+                       : (ok?"Doğru. Bu gönderi bir manipülasyon tekniği kullanmıyor.":"Bu gönderi bir teknik kullanmıyor. Her sağlık haberine şüpheyle bakmak da bir hatadır.");
+      n.appendChild($(`<div class="fb ${ok?"ok":"bad"} fade">${msg}</div>`));
+      const nb=$(`<button class="btn fade">${S.final.i<FINAL.length-1?"Sonraki gönderi":"Sonuçları gör"}</button>`);
+      nb.onclick=()=>{ if(S.final.i<FINAL.length-1){ S.final.i++; finalItem(); } else { end(); } };
+      n.appendChild(nb);
+    };
+    box.appendChild(b);
+  });
+  n.appendChild(box);
+  render([n]);
+}
+function end(){
+  S.scene="end"; log("end",{hits:S.final.hits, correctRejections:S.final.cr});
+  flush({summary:{hits:S.final.hits, cr:S.final.cr, followers:S.followers, cred:S.cred, retries:S.retry, totalMs:Date.now()-S.t0}});
+  const data=JSON.stringify({pid:S.pid, sid:S.sid, version:SURUM, totalMs:Date.now()-S.t0, events:S.log});
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <p class="stage">Dört doz tamamlandı</p>
+    <h2>Artık bu dört tekniği tanıyorsun.</h2>
+    <div class="score"><div><b>${S.final.hits}/4</b><span>Manipülatif gönderiyi yakaladın</span></div><div><b>${S.final.cr}/4</b><span>Güvenilir gönderiye güvendin</span></div></div>
+    <div class="card"><p class="stage">Dört soru</p>
+      <p><b>Hikâye mi, veri mi?</b> Tek bir kişinin deneyimi genel tabloyu göstermez.</p>
+      <p><b>Kim, hangi alanda uzman?</b> Unvan ve teknik kelimeler kanıt değildir.</p>
+      <p><b>Doğal olması neyi kanıtlıyor?</b> Doğal olan her zaman güvenli ya da etkili değildir.</p>
+      <p><b>Bu iddia yanlışlanabilir mi?</b> Her itirazı komplonun parçası sayan anlatıya dikkat et.</p></div>
+    <div class="warnbox"><p class="stage">Bilgilendirme</p><p class="small" style="color:var(--ink)">Oyundaki tüm kişiler ve gönderiler kurgusaldı. Aşılar hakkında güvenilir bilgi için aile hekimine ve resmî sağlık kurumlarının açıklamalarına başvurabilirsin.</p></div>
+    <details><summary class="small">Araştırmacı için oyun verisi</summary>
+      <div style="display:grid;gap:8px;margin-top:8px"><textarea id="data" readonly>${esc(data)}</textarea><div class="row"><button class="btn ghost" id="cp">Veriyi kopyala</button><span class="small" id="cpm" role="status"></span></div></div></details>
+    ${SONRAKI_ADRES?`<a class="btn" id="next" href="${esc(SONRAKI_ADRES+(SONRAKI_ADRES.includes("?")?"&":"?")+"pid="+encodeURIComponent(S.pid))}">Ankete devam et</a>`:`<button class="btn ghost" id="again">Baştan oyna</button>`}</section>`);
+  n.querySelector("#cp").onclick=async()=>{ try{ await navigator.clipboard.writeText(data); n.querySelector("#cpm").textContent="Kopyalandı."; }catch(e){ const t=n.querySelector("#data"); t.select(); n.querySelector("#cpm").textContent="Metni seçtim; kopyalamak için Ctrl+C / Cmd+C."; } };
+  const ag=n.querySelector("#again"); if(ag) ag.onclick=()=>{ S=freshState(); intro(); };
+  render([n]);
+}
+
+const SCENES={intro, howto, meet, build, credZero, spread, defend, card:doseCard, final_intro:finalIntro, final:finalItem, end};
+function start(saved){
+  S = (saved && saved.scene) ? Object.assign(freshState(), saved) : freshState();
+  const fn = {cred_zero:credZero}[S.scene] || SCENES[S.scene] || intro;
+  if(S.scene==="defend"){ defend(); } else { fn(); }
+}
+window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S)));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
