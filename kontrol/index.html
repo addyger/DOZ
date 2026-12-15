@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>BLOK – Bulmaca Oyunu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Kontrol koşulu: DOZ ile aynı görünüm (renk, yazı tipi, kart), ikna içeriği olmayan blok bulmacası. */
+:root{
+  --bg:#E9EEEC; --card:#FFFFFF; --ink:#14201C; --muted:#56645F; --line:#D3DCD8;
+  --accent:#2341C9; --accent-ink:#FFFFFF; --ok:#1C7F52; --ok-bg:#E2F4EA; --bad:#B8352A;
+  --display:"Bricolage Grotesque","Arial Narrow",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0E1412;--card:#17201D;--ink:#E6EDEA;--muted:#9AA9A3;--line:#2A3632;--accent:#8197FF;--accent-ink:#0E1412;--ok:#5FD39A;--ok-bg:#12291E;--bad:#FF8A7C;color-scheme:dark}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 var(--body);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.app{max-width:500px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:0 16px 32px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font:800 30px/1 var(--display);letter-spacing:-.02em}
+.logo small{display:block;font:500 11px/1.2 var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:700 13px/1 var(--mono);padding:7px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+.chip span{color:var(--muted);font-weight:500}
+main{display:grid;gap:14px;padding-top:16px}
+.stage{font:500 12px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:36px;line-height:1.05;letter-spacing:-.03em;font-weight:800}
+h2{font-size:24px;line-height:1.15;font-weight:800}
+p{margin:0}
+.lede{color:var(--muted)}
+.small{font-size:14px;color:var(--muted)}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:16px;display:grid;gap:10px}
+.steps{display:grid;gap:10px;margin:0;padding:16px;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 15px var(--mono)}
+.btn{font:700 17px/1 var(--body);background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:15px 18px;min-height:52px;cursor:pointer;text-align:center;text-decoration:none;display:block;width:100%}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text]{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px;-webkit-user-select:text;user-select:text}
+label{font-weight:700;font-size:15px}
+.field{display:grid;gap:6px}
+.playwrap{display:grid;grid-template-columns:1fr 92px;gap:12px;align-items:start}
+canvas#board{width:100%;max-height:calc(100dvh - 220px);justify-self:center;width:auto;max-width:100%;height:auto;aspect-ratio:1/2;background:var(--card);border:2px solid var(--ink);border-radius:10px;display:block;touch-action:none}
+.side{display:grid;gap:10px}
+.side .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:4px;text-align:center}
+.side .box b{font:700 18px var(--mono);font-variant-numeric:tabular-nums}
+canvas#next{width:100%;aspect-ratio:1/1;display:block}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.pad button{font:700 22px/1 var(--mono);min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.pad button:active{background:var(--line)}
+.overlay{position:fixed;inset:0;background:rgba(14,20,18,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.overlay .card{max-width:420px;width:100%}
+.fade{animation:f .3s ease}
+@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fade{animation:none}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="toprow">
+      <div class="logo">BLOK<small>Bulmaca oyunu</small></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </header>
+  <main id="view" aria-live="polite"></main>
+</div>
+<script>
+/* ---------- AYARLAR (araştırmacı doldurur) ---------- */
+/* DOZ ile aynı veri adresi: kayıtlar aynı tabloya, "surum" sütununda "kontrol-1.0" olarak düşer. */
+const VERI_ADRESI = "https://script.google.com/macros/s/AKfycbz0MeQyOGem8WMDlZWrMrZm7gL7iEHDZD7dsnCSgaodn-pEtO2K0CVa0O-irLl8XZ4d/exec";
+/* Oyundan sonra katılımcının gideceği adres (isteğe bağlı). Katılımcı kodu ?pid= olarak eklenir. */
+const SONRAKI_ADRES = "";
+const SURUM = "kontrol-1.0";
+/* Oyun süresi (dakika). DOZ'un pilotta ölçülen ortanca süresine göre ayarlanmalı.
+   Deneme için adres sonuna ?dk=0.5 eklenebilir. */
+const SURE_DK = 10;
+
+/* ---------- KAYIT ---------- */
+const Q = new URLSearchParams(location.search);
+const S = {sid: Math.random().toString(36).slice(2,10)+Date.now().toString(36), pid: Q.get("pid")||"",
+  t0: Date.now(), log: [], sent: 0, scene: "intro", rounds: 0, best: 0, totalLines: 0, done: false};
+const DUR_MS = Math.max(0.1, parseFloat(Q.get("dk")) || SURE_DK) * 60000;
+function log(type, data){ S.log.push(Object.assign({t: Date.now()-S.t0, scene: S.scene, type}, data||{})); }
+function payload(extra){ const ev=S.log.slice(S.sent); S.sent=S.log.length;
+  return Object.assign({sid:S.sid, pid:S.pid, version:SURUM, events:ev}, extra||{}); }
+function flush(extra){
+  if(!VERI_ADRESI) return;
+  const body = JSON.stringify(payload(extra));
+  try{ fetch(VERI_ADRESI,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body}); }
+  catch(e){ try{ navigator.sendBeacon(VERI_ADRESI,new Blob([body],{type:"text/plain"})); }catch(_){} }
+}
+addEventListener("pagehide",()=>{ if(!VERI_ADRESI||S.done||S.sent>=S.log.length) return;
+  const p=payload({abandoned:true}); try{ navigator.sendBeacon(VERI_ADRESI,new Blob([JSON.stringify(p)],{type:"text/plain"})); }catch(_){} });
+
+const $ = h=>{const d=document.createElement("div"); d.innerHTML=h.trim(); return d.firstElementChild;};
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const view = document.getElementById("view");
+const stats = document.getElementById("stats");
+function render(n){ view.innerHTML=""; view.appendChild(n); window.scrollTo({top:0}); }
+const css = v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- SAHNELER ---------- */
+function intro(){
+  S.scene="intro"; stats.innerHTML="";
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <p class="stage">Hoş geldin</p>
+    <h1>Kısa bir bulmaca oyunu</h1>
+    <p>Bu bölümde yukarıdan düşen blokları yerleştirerek satırları tamamlayacağın bir bulmaca oyunu oynayacaksın. Oyun yaklaşık <b>${fmtMin(DUR_MS)}</b> sürer; süre bitince oyun kendiliğinden sona erer.</p>
+    <form class="field" id="f" onsubmit="return false">
+      <label for="pid">Katılımcı kodu</label>
+      <input type="text" id="pid" autocomplete="off" placeholder="Örn. P-0142" value="${esc(S.pid)}">
+      <span class="small">Ön testte yazdığın kodun aynısını yaz. Bu alana adını yazma.</span>
+    </form>
+    <button class="btn" id="go">Devam</button>
+  </section>`);
+  render(n);
+  n.querySelector("#go").onclick=()=>{
+    S.pid = n.querySelector("#pid").value.trim().slice(0,40);
+    log("start"); flush(); howto();
+  };
+}
+function howto(){
+  S.scene="howto";
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <p class="stage">Nasıl oynanır?</p>
+    <h2>Satırları tamamla, blokları yerleştir</h2>
+    <ol class="steps card">
+      <li><p>Bloklar yukarıdan düşer. <b>Sağa ve sola</b> kaydırarak istediğin yere götür.</p></li>
+      <li><p><b>Döndür</b> düğmesiyle bloğu çevir; uygun boşluğa oturt.</p></li>
+      <li><p>Bir satırı boşluksuz doldurduğunda satır silinir ve puan kazanırsın.</p></li>
+      <li><p>Bloklar tepeye ulaşırsa yeni bir tur başlar. Süre bitene kadar oynamaya devam et.</p></li>
+    </ol>
+    <p class="small">Klavye: ← → taşı · ↑ döndür · ↓ hızlı indir · boşluk tuşu bırak. Telefonda ekrandaki düğmeleri kullan.</p>
+    <button class="btn" id="go">Oyuna başla</button>
+  </section>`);
+  render(n);
+  n.querySelector("#go").onclick=()=>{ log("howto_done"); play(); };
+}
+
+/* ---------- OYUN ---------- */
+const COLS=10, ROWS=20;
+const SHAPES={
+  I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O:[[1,1],[1,1]],
+  T:[[0,1,0],[1,1,1],[0,0,0]],
+  S:[[0,1,1],[1,1,0],[0,0,0]],
+  Z:[[1,1,0],[0,1,1],[0,0,0]],
+  J:[[1,0,0],[1,1,1],[0,0,0]],
+  L:[[0,0,1],[1,1,1],[0,0,0]]
+};
+const COLORS={I:"#2A9DB5",O:"#D9A400",T:"#7A4FC2",S:"#3D9A5B",Z:"#C9503F",J:"#2E5AC9",L:"#D9782A"};
+const LINE_PTS=[0,100,300,500,800];
+let G=null, raf=0, timerId=0, playStart=0, elapsed=0, lastTick=0;
+
+function newBag(){ const b=Object.keys(SHAPES); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; }
+function nextKind(){ if(!G.bag.length) G.bag=newBag(); return G.bag.pop(); }
+function spawn(){
+  const k=G.nextK||nextKind(); G.nextK=nextKind();
+  const m=SHAPES[k].map(r=>r.slice());
+  G.p={k,m,x:Math.floor((COLS-m[0].length)/2),y:k==="I"?-1:0};
+  if(collide(G.p.m,G.p.x,G.p.y)) roundOver();
+}
+function collide(m,x,y){
+  for(let r=0;r<m.length;r++) for(let c=0;c<m[r].length;c++){
+    if(!m[r][c]) continue; const X=x+c, Y=y+r;
+    if(X<0||X>=COLS||Y>=ROWS) return true;
+    if(Y>=0&&G.b[Y][X]) return true;
+  } return false;
+}
+function rotate(m){ const n=m.length; const o=m.map(r=>r.slice()); for(let r=0;r<n;r++) for(let c=0;c<n;c++) o[c][n-1-r]=m[r][c]; return o; }
+function tryRotate(){ if(!G.p||G.p.k==="O") return; const m=rotate(G.p.m);
+  for(const dx of [0,-1,1,-2,2]){ if(!collide(m,G.p.x+dx,G.p.y)){ G.p.m=m; G.p.x+=dx; return; } } }
+function move(dx){ if(G.p&&!collide(G.p.m,G.p.x+dx,G.p.y)) G.p.x+=dx; }
+function drop(){ if(!G.p) return false; if(!collide(G.p.m,G.p.x,G.p.y+1)){ G.p.y++; return true; } lock(); return false; }
+function hardDrop(){ if(!G.p) return; let n=0; while(!collide(G.p.m,G.p.x,G.p.y+1)){G.p.y++; n++;} G.score+=n*2; lock(); }
+function lock(){
+  const p=G.p;
+  for(let r=0;r<p.m.length;r++) for(let c=0;c<p.m[r].length;c++){
+    if(!p.m[r][c]) continue; const Y=p.y+r; if(Y<0){ roundOver(); return; } G.b[Y][p.x+c]=p.k; }
+  let cleared=0;
+  for(let r=ROWS-1;r>=0;r--){ if(G.b[r].every(v=>v)){ G.b.splice(r,1); G.b.unshift(Array(COLS).fill(null)); cleared++; r++; } }
+  if(cleared){ G.lines+=cleared; S.totalLines+=cleared; G.score+=LINE_PTS[cleared]*G.level; G.level=1+Math.floor(G.lines/10); }
+  G.p=null; spawn();
+}
+function speed(){ return Math.max(90, 800 - (G.level-1)*70); }
+function newRound(){
+  S.rounds++;
+  G={b:Array.from({length:ROWS},()=>Array(COLS).fill(null)), bag:newBag(), nextK:null, p:null,
+     score:0, lines:0, level:1, acc:0, over:false};
+  spawn();
+}
+function roundOver(){
+  if(!G||G.over) return; G.over=true;
+  S.best=Math.max(S.best,G.score);
+  log("round_end",{step:S.rounds, choice:"puan="+G.score+"; satir="+G.lines+"; seviye="+G.level});
+  flush();
+  if(remaining()<=0) return;
+  const o=$(`<div class="overlay fade"><div class="card"><p class="stage">Tur ${S.rounds} bitti</p>
+    <h2>${G.score.toLocaleString("tr-TR")} puan</h2><p class="small">Süre bitene kadar yeni bir turla devam et.</p>
+    <button class="btn" id="again">Yeni tur</button></div></div>`);
+  document.body.appendChild(o);
+  o.querySelector("#again").onclick=()=>{ o.remove(); newRound(); };
+}
+function remaining(){ return DUR_MS - elapsed; }
+function fmtMin(ms){ const m=ms/60000; return (m>=1? Math.round(m)+" dakika" : Math.round(ms/1000)+" saniye"); }
+function fmtClock(ms){ ms=Math.max(0,ms); const s=Math.ceil(ms/1000); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+function hud(){
+  stats.innerHTML=`<div class="chip"><span>Süre</span>${fmtClock(remaining())}</div>
+    <div class="chip"><span>Puan</span>${G?G.score.toLocaleString("tr-TR"):0}</div>`;
+  const sc=document.getElementById("sc"), ln=document.getElementById("ln"), lv=document.getElementById("lv");
+  if(sc){ sc.textContent=G.score.toLocaleString("tr-TR"); ln.textContent=G.lines; lv.textContent=G.level; }
+}
+
+function play(){
+  S.scene="play";
+  const n=$(`<section class="fade" style="display:grid;gap:12px">
+    <div class="playwrap">
+      <canvas id="board" width="300" height="600" aria-label="Oyun alanı"></canvas>
+      <div class="side">
+        <div class="box"><span class="small">Sıradaki</span><canvas id="next" width="96" height="96"></canvas></div>
+        <div class="box"><span class="small">Puan</span><b id="sc">0</b></div>
+        <div class="box"><span class="small">Satır</span><b id="ln">0</b></div>
+        <div class="box"><span class="small">Seviye</span><b id="lv">1</b></div>
+      </div>
+    </div>
+    <div class="pad" role="group" aria-label="Kontroller">
+      <button data-a="left" aria-label="Sola">◀</button>
+      <button data-a="rot" aria-label="Döndür">⟳</button>
+      <button data-a="right" aria-label="Sağa">▶</button>
+      <button data-a="down" aria-label="Hızlı indir">▼</button>
+      <button data-a="hard" aria-label="Bırak">⤓</button>
+    </div>
+  </section>`);
+  render(n);
+  const cv=n.querySelector("#board"), ctx=cv.getContext("2d");
+  const nv=n.querySelector("#next"), nctx=nv.getContext("2d");
+  const act={left:()=>move(-1), right:()=>move(1), rot:tryRotate, down:()=>{ if(drop()) G.score+=1; }, hard:hardDrop};
+  n.querySelectorAll(".pad button").forEach(b=>{
+    let rep=0;
+    const fire=()=>{ if(G&&!G.over&&!S.done) act[b.dataset.a](); };
+    b.addEventListener("pointerdown",e=>{ e.preventDefault(); fire();
+      if(b.dataset.a!=="rot"&&b.dataset.a!=="hard"){ clearInterval(rep); rep=setInterval(fire,110); } });
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>clearInterval(rep)));
+  });
+  onkeydown=e=>{
+    if(S.scene!=="play"||!G||G.over||S.done) return;
+    const k={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"rot",ArrowDown:"down"," ":"hard"}[e.key];
+    if(k){ e.preventDefault(); act[k](); }
+  };
+  newRound();
+  playStart=Date.now(); lastTick=performance.now();
+  log("play_start"); flush();
+  document.addEventListener("visibilitychange",()=>{ lastTick=performance.now(); });
+
+  function cell(c,x,y,s,col){ c.fillStyle=col; c.fillRect(x*s+1,y*s+1,s-2,s-2); c.fillStyle="rgba(255,255,255,.18)"; c.fillRect(x*s+1,y*s+1,s-2,4); }
+  function draw(){
+    const s=cv.width/COLS;
+    ctx.fillStyle=css("--card"); ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.strokeStyle=css("--line"); ctx.lineWidth=1;
+    for(let x=1;x<COLS;x++){ ctx.beginPath(); ctx.moveTo(x*s+.5,0); ctx.lineTo(x*s+.5,cv.height); ctx.stroke(); }
+    for(let y=1;y<ROWS;y++){ ctx.beginPath(); ctx.moveTo(0,y*s+.5); ctx.lineTo(cv.width,y*s+.5); ctx.stroke(); }
+    for(let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) if(G.b[y][x]) cell(ctx,x,y,s,COLORS[G.b[y][x]]);
+    if(G.p){
+      let gy=G.p.y; while(!collide(G.p.m,G.p.x,gy+1)) gy++;
+      ctx.globalAlpha=.22;
+      G.p.m.forEach((r,ry)=>r.forEach((v,rx)=>{ if(v&&gy+ry>=0) cell(ctx,G.p.x+rx,gy+ry,s,COLORS[G.p.k]); }));
+      ctx.globalAlpha=1;
+      G.p.m.forEach((r,ry)=>r.forEach((v,rx)=>{ if(v&&G.p.y+ry>=0) cell(ctx,G.p.x+rx,G.p.y+ry,s,COLORS[G.p.k]); }));
+    }
+    nctx.clearRect(0,0,nv.width,nv.height);
+    if(G.nextK){ const m=SHAPES[G.nextK], ns=nv.width/4.5;
+      const ox=(nv.width-m[0].length*ns)/2/ns, oy=(nv.height-m.length*ns)/2/ns;
+      m.forEach((r,ry)=>r.forEach((v,rx)=>{ if(v) cell(nctx,rx+ox,ry+oy,ns,COLORS[G.nextK]); })); }
+  }
+  function loop(now){
+    const dt=Math.min(250, now-lastTick); lastTick=now;
+    if(!document.hidden && !S.done){
+      elapsed+=dt;
+      if(G && !G.over){ G.acc+=dt; while(G.acc>=speed()){ G.acc-=speed(); drop(); if(G.over) break; } }
+      if(remaining()<=0){ finish(); return; }
+    }
+    draw(); hud();
+    raf=requestAnimationFrame(loop);
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+function finish(){
+  if(S.done) return; S.done=true; S.scene="end";
+  cancelAnimationFrame(raf); onkeydown=null;
+  document.querySelectorAll(".overlay").forEach(o=>o.remove());
+  if(G && !G.over){ S.best=Math.max(S.best,G.score);
+    log("round_end",{step:S.rounds, choice:"puan="+G.score+"; satir="+G.lines+"; seviye="+G.level+"; sure_doldu"}); }
+  log("end",{step:S.rounds, choice:"en_iyi="+S.best+"; toplam_satir="+S.totalLines});
+  flush({summary:{totalMs:Date.now()-S.t0, retries:Math.max(0,S.rounds-1)}});
+  stats.innerHTML=`<div class="chip"><span>Süre</span>00:00</div>`;
+  const next = SONRAKI_ADRES ? SONRAKI_ADRES+(SONRAKI_ADRES.includes("?")?"&":"?")+"pid="+encodeURIComponent(S.pid) : "";
+  const n=$(`<section class="fade" style="display:grid;gap:14px">
+    <p class="stage">Süre doldu</p>
+    <h1>Oyun bitti, teşekkürler!</h1>
+    <div class="card"><p>En iyi tur puanın: <b>${S.best.toLocaleString("tr-TR")}</b></p><p>Toplam tamamlanan satır: <b>${S.totalLines}</b></p></div>
+    ${next?`<a class="btn" href="${esc(next)}">Devam et</a>`:`<p class="lede">Bu bölüm tamamlandı. Araştırmacının verdiği yönergeye göre devam edebilirsin.</p>`}
+  </section>`);
+  render(n);
+}
+
+intro();
+</script>
+</body>
+</html>
