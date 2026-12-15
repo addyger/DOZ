@@ -286,9 +286,9 @@ function play(){
       m.forEach((r,ry)=>r.forEach((v,rx)=>{ if(v) cell(nctx,rx+ox,ry+oy,ns,COLORS[G.nextK]); })); }
   }
   function loop(now){
-    const dt=Math.min(250, now-lastTick); lastTick=now;
+    const real=Math.max(0, now-lastTick), dt=Math.min(250, real); lastTick=now;
     if(!document.hidden && !S.done){
-      elapsed+=dt;
+      elapsed+=real;
       if(G && !G.over){ G.acc+=dt; while(G.acc>=speed()){ G.acc-=speed(); drop(); if(G.over) break; } }
       if(remaining()<=0){ finish(); return; }
     }
